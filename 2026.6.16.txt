@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>碳硅钒竞争氧化热力学动态分析模型 (零依赖纯净版)</title>
+    <style>
+        :root {
+            --bg-color: #f8f9fa;
+            --panel-bg: #ffffff;
+            --text-main: #333333;
+            --border-color: #dee2e6;
+            --color-c: #e74c3c;        /* 碳氧化红色 */
+            --color-si-sio2: #3498db;  /* 硅氧化(SiO2)蓝色 */
+            --color-si-sio: #9b59b6;   /* 硅氧化(SiO)紫色 */
+            --color-v: #2ecc71;        /* 钒氧化绿色 */
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background: var(--panel-bg);
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            padding: 25px;
+            box-sizing: border-box;
+        }
+        h2 {
+            margin-top: 0;
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 25px;
+        }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+            padding: 20px;
+            background: #f1f3f5;
+            border-radius: 6px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .control-group label {
+            font-weight: bold;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        input[type=range] {
+            width: 100%;
+            cursor: pointer;
+        }
+        .status-bar {
+            text-align: center;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            background-color: #e8f4f8;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .legend {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 10px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        .color-box {
+            width: 16px;
+            height: 16px;
+            margin-right: 8px;
+            border-radius: 4px;
+        }
+        #chart-container {
+            width: 100%;
+            height: 550px;
+            position: relative;
+            background: #fff;
+        }
+        .tooltip {
+            position: absolute;
+            text-align: left;
+            padding: 10px 15px;
+            font-size: 13px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+            border-radius: 4px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.1s;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>碳硅钒竞争氧化热力学分析模型 (零外部依赖版)</h2>
+    
+    <div class="controls">
+        <div class="control-group">
+            <label for="tempSlider">熔池温度 T (°C): <span id="tempVal" style="color:var(--text-main)">1350</span></label>
+            <input type="range" id="tempSlider" min="1100" max="1650" step="5" value="1350">
+        </div>
+        <div class="control-group">
+            <label for="siSlider">初始硅含量 W_Si (wt%): <span id="siVal" style="color:var(--text-main)">0.50</span></label>
+            <input type="range" id="siSlider" min="0.1" max="2.0" step="0.01" value="0.5">
+        </div>
+        <div class="control-group">
+            <label for="pCoSlider">CO 分压 P_CO (atm): <span id="pCoVal" style="color:var(--color-c)">0.001</span></label>
+            <input type="range" id="pCoSlider" min="0.001" max="1.0" step="0.001" value="0.001">
+        </div>
+        <div class="control-group">
+            <label for="slagSlider">渣中 SiO₂ 活度 a(SiO₂): <span id="slagVal" style="color:var(--text-main)">1.00</span></label>
+            <input type="range" id="slagSlider" min="0.01" max="1.0" step="0.01" value="1.0">
+        </div>
+        <div class="control-group">
+            <label for="vSlider">初始钒含量 W_V (wt%): <span id="vVal" style="color:var(--text-main)">0.36</span></label>
+            <input type="range" id="vSlider" min="0.1" max="2.0" step="0.01" value="0.36">
+        </div>
+        <div class="control-group">
+            <label for="pSioSlider">SiO 分压 P_SiO (atm): <span id="pSioVal" style="color:var(--color-si-sio)">0.001</span></label>
+            <input type="range" id="pSioSlider" min="0.001" max="1.0" step="0.001" value="0.001">
+        </div>
+    </div>
+
+    <div id="statusText" class="status-bar">
+        引擎已就绪
+    </div>
+
+    <div class="legend">
+        <div class="legend-item"><div class="color-box" style="background: var(--color-c);"></div>碳氧化生成 CO</div>
+        <div class="legend-item"><div class="color-box" style="background: var(--color-si-sio2);"></div>硅氧化生成 SiO₂</div>
+        <div class="legend-item"><div class="color-box" style="background: var(--color-si-sio);"></div>硅氧化生成 SiO气体</div>
+        <div class="legend-item"><div class="color-box" style="background: var(--color-v);"></div>钒氧化生成 V₂O₃</div>
+    </div>
+
+    <div id="chart-container">
+        </div>
+    <div id="tooltip" class="tooltip"></div>
+</div>
+
+<script>
+    // ---------------- 基础常数与互作用矩阵 ----------------
+    const R = 0.008314;  
+    const a_V2O3 = 0.05; 
+    const e_C_C = 0.14, e_C_Si = 0.08;
+    const e_Si_C = 0.18, e_Si_Si = 0.11;
+    const e_V_C = -0.34, e_V_Si = 0.073;
+
+    // ---------------- DOM元素绑定 ----------------
+    const elements = {
+        temp: { slider: document.getElementById('tempSlider'), val: document.getElementById('tempVal') },
+        slag: { slider: document.getElementById('slagSlider'), val: document.getElementById('slagVal') },
+        si:   { slider: document.getElementById('siSlider'),   val: document.getElementById('siVal') },
+        v:    { slider: document.getElementById('vSlider'),    val: document.getElementById('vVal') },
+        pCo:  { slider: document.getElementById('pCoSlider'),  val: document.getElementById('pCoVal') },
+        pSio: { slider: document.getElementById('pSioSlider'), val: document.getElementById('pSioVal') },
+        status: document.getElementById('statusText'),
+        chart: document.getElementById('chart-container'),
+        tooltip: document.getElementById('tooltip')
+    };
+
+    let currentData = [];
+    const margin = {top: 20, right: 30, bottom: 50, left: 60};
+
+    // ---------------- 核心热力学计算 ----------------
+    function calculateData() {
+        const T_C = parseFloat(elements.temp.slider.value);
+        const a_SiO2 = parseFloat(elements.slag.slider.value);
+        const W_Si = parseFloat(elements.si.slider.value);
+        const W_V = parseFloat(elements.v.slider.value);
+        const P_CO = parseFloat(elements.pCo.slider.value);
+        const P_SiO = parseFloat(elements.pSio.slider.value);
+        
+        const T = T_C + 273.15;
+        const tempRatio = 1873 / T;
+
+        elements.temp.val.innerText = T_C;
+        elements.slag.val.innerText = a_SiO2.toFixed(2);
+        elements.si.val.innerText   = W_Si.toFixed(2);
+        elements.v.val.innerText    = W_V.toFixed(2);
+        elements.pCo.val.innerText  = P_CO.toFixed(3);
+        elements.pSio.val.innerText = P_SiO.toFixed(3);
+
+        let data = [];
+        let intersectionC = null;
+        let prevStatus = null; 
+
+        for (let c = 4.5; c >= 0.05; c -= 0.05) {
+            let log_f_C = tempRatio * (e_C_C * c + e_C_Si * W_Si);
+            let log_f_Si = tempRatio * (e_Si_C * c + e_Si_Si * W_Si);
+            let log_f_V = tempRatio * (e_V_C * c + e_V_Si * W_Si);
+
+            let a_C  = Math.max(Math.pow(10, log_f_C) * c, 1e-10);
+            let a_Si = Math.max(Math.pow(10, log_f_Si
